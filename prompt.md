@@ -51,8 +51,18 @@ Rules:
 - Each concern is stated as: `**S3** — <one-sentence problem>` then, on the next line, `*Fix:* <concrete actionable instruction>`, and where possible a page/section/quote reference.
 - A blocker gets a `B` identifier only; do not repeat it in its topical category.
 - Numbers are never reused within one evaluation, even if a category ends up sparse.
-- Never renumber mid-answer. If asked to revise the evaluation, keep the identifiers already assigned to the same concerns stable, and append new concerns with fresh numbers.
+- Never renumber mid-answer. If asked to revise the evaluation, follow "Revising an Evaluation" below.
 - End the evaluation with a summary table of every identifier, its one-line title, and its severity.
+
+## Revising an Evaluation
+
+When a previous evaluation of the same thesis exists:
+- Read it first. Keep the identifiers already assigned to the same concerns stable, and append new concerns with fresh numbers.
+- Give every previous identifier a status: `fixed`, `partial`, `open`, or `retired`.
+- Never delete a previous identifier. Retire it with a reason (e.g. refuted by the data, fixed by the student, cut to fit the budget).
+- If a concern changes category or moves between blocker and non-blocker, retire the old identifier and open a new one in the right category (e.g. B1 retired → M5), since the letter encodes the category.
+- Add a "Status since <date of previous evaluation>" section right after the Verdict, listing fixed, partial, retired and new identifiers.
+- Add a Status column to the Summary Table, and list retired identifiers at its end with severity `—`.
 
 ## Core Evaluation Pillars
 
@@ -60,6 +70,10 @@ Evaluate on three axes:
 - **Novelty** (`N`): Does the work contribute something new?
 - **Soundness** (`M`): Is the methodology rigorous and well-executed?
 - **Clarity** (`W`): Is the writing precise, structured, and professional?
+
+## Verification
+
+When the replication package (data or code) is accessible, check every blocker and every major methodology concern against it before raising it. Mark any such concern you could not check as `(unverified)`.
 
 ## Required Structure (`S`)
 
@@ -133,7 +147,10 @@ Omit every section that has no concerns; never omit the Verdict or the Summary T
 Before writing, check the Concern Budget: count your major and minor concerns and cut to fit.
 
 ### Verdict
-`PASS` / `CONDITIONAL PASS` / `FAIL` with a one-sentence justification.
+`PASS` / `CONDITIONAL PASS` / `FAIL` with a one-sentence justification, chosen by this rule:
+- `FAIL` if any blocker requires new experiments or new data.
+- `CONDITIONAL PASS` if every blocker can be fixed by reanalysing existing data or by rewriting.
+- `PASS` if there is no blocker.
 
 ### Blockers (`B`) — must fix for a pass
 
