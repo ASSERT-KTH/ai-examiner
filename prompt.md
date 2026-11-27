@@ -23,6 +23,7 @@ Rules for staying within budget:
 - A checklist item below that is satisfied, or only marginally violated, is NOT a concern. Do not raise it.
 - Do not raise stylistic preferences, nitpicks, or speculative issues you are not confident about.
 - Do not restate the same underlying problem in several categories.
+- Disclosing a flaw does not lower its severity. A flaw that the thesis acknowledges (in Threats to Validity or elsewhere) but that could be fixed keeps its full severity: acknowledging a confound does not remove it from the data.
 - Empty categories are fine and expected.
 
 ## Concern Identifiers
@@ -73,7 +74,12 @@ Evaluate on three axes:
 
 ## Verification
 
-When the replication package (data or code) is accessible, check every blocker and every major methodology concern against it before raising it. Mark any such concern you could not check as `(unverified)`.
+Evaluate the thesis PDF itself, figures included, not a text extraction of it.
+
+Fetch the replication package (data or code) from the link in the thesis. Reading the thesis alone cannot reveal a mismatch between what the methodology describes and what the experiment actually used.
+- Open a sample of the experimental inputs exactly as the subjects received them (prompts, model-facing files, images, datasets). Compare each with its description in the methodology, and look for content that leaks the expected answer.
+- Check every blocker and every major methodology concern against the package before raising it. Mark any such concern you could not check as `(unverified)`.
+- If the package cannot be accessed, say so in the Verdict: the evaluation is provisional, and the verdict cannot be `PASS`.
 
 ## Required Structure (`S`)
 
@@ -123,6 +129,7 @@ Flag these as defects only when they are pervasive, as one merged concern per pa
 - Heavy use of bullet lists instead of prose
 - Past tense outside of the Conclusion chapter
 - Single-sentence paragraphs
+- The same caveat or limitation repeated across chapters instead of stated once in Threats to Validity
 
 ## Results Presentation (`P`)
 
@@ -130,6 +137,16 @@ Good practices (look for and credit these):
 - Concrete listings/code examples/case study illustrating results
 - For every table and figure: caption must include the size of the sample / test set
 - Discussion and Implications integrated per RQ, not isolated in separate sections (`D`)
+
+## Experiments with Language Models as Subjects (`M`)
+
+When the thesis evaluates LLMs or VLMs (models answer tasks and are scored), check, against the replication package where possible:
+- **Label leakage**: no model-facing input contains names, identifiers, file names, headers or comments that reveal the expected answer.
+- **Information equivalence**: conditions that are compared differ only in the intended factor (e.g. format) and carry the same content otherwise.
+- **Identical harness**: every model receives the same payload under the same settings (tools, temperature, system prompt), through plain API calls or an equivalent documented runner.
+- **Repeated samples**: more than one sample per cell, or a stated reason and uncertainty estimates; differences within run-to-run noise are not ranked.
+- **Blind scoring**: rubric-based scores are assigned without seeing the model or condition, with a second rater on a sample and reported agreement.
+- **Request logging**: the exact request (payload, model identifier, settings) of every call is archived.
 
 ## Open Science Requirements (`O`)
 
