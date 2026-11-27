@@ -4,16 +4,27 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: ./run-thesis.sh [--claude] [--model MODEL] THESIS.pdf
+Usage: ./run-thesis.sh [--claude] [--model MODEL] [--package URL|DIR] THESIS.pdf
 
 Runs prompt.md on THESIS.pdf using Codex by default, or Claude with --claude.
 The complete machine-readable transcript, final evaluation, prompt copy, and
 model/version metadata are saved under runs/.
+
+--package gives the thesis's replication package, which prompt.md requires the
+examiner to inspect. It is fetched into the run directory before the model
+starts, because the model runs without network or write access. Accepted:
+  https://github.com/OWNER/REPO[/...]              shallow git clone
+  https://github.com/OWNER/REPO/releases/tag/TAG   clone at TAG + release assets (needs gh)
+  https://zenodo.org/records/ID (or a 10.5281/zenodo.ID DOI)   all record files
+  DIR                                              a local copy, used in place
+ZIP assets are extracted next to the archive. Without --package the
+evaluation is provisional and cannot be PASS.
 EOF
 }
 
 engine=codex
 model=
+package=
 
 while (($#)); do
   case "$1" in
@@ -21,6 +32,11 @@ while (($#)); do
     --model)
       (($# >= 2)) || { echo "--model needs a value." >&2; exit 2; }
       model=$2
+      shift 2
+      ;;
+    --package)
+      (($# >= 2)) || { echo "--package needs a URL or directory." >&2; exit 2; }
+      package=$2
       shift 2
       ;;
     --help|-h) usage; exit 0 ;;
@@ -55,6 +71,64 @@ done
 mkdir -p "$out"
 cp "$prompt" "$out/prompt.md"
 
+# Extract every ZIP under $1 into a sibling directory named after the archive.
+extract_zips() {
+  local zip
+  while IFS= read -r -d '' zip; do
+    command -v unzip >/dev/null || { echo 'unzip is required to extract package archives.' >&2; return 1; }
+    unzip -q -o "$zip" -d "${zip%.*}" || return 1
+  done < <(find "$1" -type f -iname '*.zip' -print0)
+}
+
+# Fetch the replication package into $out/package. The contents are untrusted
+# data: they are only downloaded and unpacked here, never executed.
+# Every step ends in `|| return 1`: set -e is suspended inside a function
+# called from an `||` list, so a failed download would otherwise go unnoticed.
+fetch_package() {
+  local src=$1 dest=$out/package owner repo tag id
+  if [[ -d $src ]]; then
+    package_dir=$(cd "$src" && pwd)
+    return
+  fi
+  mkdir -p "$dest"
+  package_dir=$dest
+  if [[ $src =~ ^https?://github\.com/([^/]+)/([^/]+)/releases/tag/([^/?#]+) ]]; then
+    owner=${BASH_REMATCH[1]} repo=${BASH_REMATCH[2]%.git} tag=${BASH_REMATCH[3]}
+    GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" \
+      "https://github.com/$owner/$repo" "$dest/repo" || return 1
+    command -v gh >/dev/null || { echo 'gh is required to download GitHub release assets.' >&2; return 1; }
+    gh release download "$tag" -R "$owner/$repo" -D "$dest/release-assets" || return 1
+  elif [[ $src =~ ^https?://github\.com/([^/]+)/([^/?#]+) ]]; then
+    owner=${BASH_REMATCH[1]} repo=${BASH_REMATCH[2]%.git}
+    GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 "https://github.com/$owner/$repo" "$dest/repo" || return 1
+  elif [[ $src =~ zenodo\.org/(records?|doi/10\.5281/zenodo\.)/?([0-9]+) || $src =~ 10\.5281/zenodo\.([0-9]+) ]]; then
+    id=${BASH_REMATCH[-1]}
+    command -v jq >/dev/null || { echo 'jq is required to list Zenodo files.' >&2; return 1; }
+    mkdir -p "$dest/zenodo"
+    curl -fsSL "https://zenodo.org/api/records/$id" > "$dest/zenodo-record.json" || return 1
+    jq -r '.files[] | [.key, .links.self] | @tsv' "$dest/zenodo-record.json" > "$dest/zenodo-files.tsv" || return 1
+    [[ -s $dest/zenodo-files.tsv ]] || { echo "Zenodo record $id lists no files." >&2; return 1; }
+    while IFS=$'\t' read -r key link; do
+      curl -fsSL -o "$dest/zenodo/${key//\//_}" "$link" || return 1
+    done < "$dest/zenodo-files.tsv"
+  else
+    echo "Unsupported --package source: $src (expected a GitHub or Zenodo URL, or a directory)." >&2
+    return 1
+  fi
+  extract_zips "$dest" || return 1
+}
+
+package_dir=
+if [[ -n $package ]]; then
+  if ! fetch_package "$package"; then
+    echo "Could not fetch the replication package from $package." >&2
+    rm -rf "$out"
+    exit 1
+  fi
+else
+  echo 'No --package given: the evaluation will be provisional and cannot be PASS (prompt.md, Verification).' >&2
+fi
+
 # Resolve Codex's configured default before starting, so the recorded model is
 # specific even when the caller did not pass --model.
 if [[ $engine == codex && -z $model && -f ${CODEX_HOME:-$HOME/.codex}/config.toml ]]; then
@@ -63,7 +137,12 @@ fi
 
 instructions=$(cat <<EOF
 Evaluate the thesis PDF at "$pdf" using the examiner instructions in "$prompt".
-Read the entire PDF; use local read-only tools such as pdftotext if needed.
+Read the entire PDF, figures included; use local read-only tools such as pdftotext if needed.
+$(if [[ -n $package_dir ]]; then
+  printf 'The replication package (from %s) is at "%s"; inspect it as prompt.md'"'"'s Verification section requires. Do not try to download it again.' "$package" "$package_dir"
+else
+  printf 'No replication package was provided to this run: state in the Verdict that the evaluation is provisional, as prompt.md'"'"'s Verification section requires.'
+fi)
 Follow prompt.md's Output Format exactly. Cite page or section references when possible.
 This is an evaluation task: do not modify any files and do not make commits.
 Return only the completed evaluation in your final answer.
@@ -77,6 +156,8 @@ EOF
   printf 'pdf=%s\n' "$pdf"
   printf 'pdf_sha256=%s\n' "$(sha256sum "$pdf" | awk '{print $1}')"
   printf 'prompt_sha256=%s\n' "$(sha256sum "$prompt" | awk '{print $1}')"
+  printf 'package=%s\n' "${package:-none}"
+  if [[ -n $package_dir ]]; then printf 'package_dir=%s\n' "$package_dir"; fi
 } > "$out/metadata.txt"
 
 status=0
