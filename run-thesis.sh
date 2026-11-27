@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Run the KTH examiner prompt against a thesis PDF.
-set -euo pipefail
+# -E makes the ERR trap fire inside functions too. Never call a function as
+# the condition of if/while/!/||/&&: bash then suspends set -e for the whole
+# function body and failures go unnoticed. .shellcheckrc enables SC2310 to
+# catch that.
+set -Eeuo pipefail
 
 usage() {
   cat <<'EOF'
@@ -76,14 +80,12 @@ extract_zips() {
   local zip
   while IFS= read -r -d '' zip; do
     command -v unzip >/dev/null || { echo 'unzip is required to extract package archives.' >&2; return 1; }
-    unzip -q -o "$zip" -d "${zip%.*}" || return 1
+    unzip -q -o "$zip" -d "${zip%.*}"
   done < <(find "$1" -type f -iname '*.zip' -print0)
 }
 
 # Fetch the replication package into $out/package. The contents are untrusted
 # data: they are only downloaded and unpacked here, never executed.
-# Every step ends in `|| return 1`: set -e is suspended inside a function
-# called from an `||` list, so a failed download would otherwise go unnoticed.
 fetch_package() {
   local src=$1 dest=$out/package owner repo tag id
   if [[ -d $src ]]; then
@@ -95,36 +97,36 @@ fetch_package() {
   if [[ $src =~ ^https?://github\.com/([^/]+)/([^/]+)/releases/tag/([^/?#]+) ]]; then
     owner=${BASH_REMATCH[1]} repo=${BASH_REMATCH[2]%.git} tag=${BASH_REMATCH[3]}
     GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" \
-      "https://github.com/$owner/$repo" "$dest/repo" || return 1
+      "https://github.com/$owner/$repo" "$dest/repo"
     command -v gh >/dev/null || { echo 'gh is required to download GitHub release assets.' >&2; return 1; }
-    gh release download "$tag" -R "$owner/$repo" -D "$dest/release-assets" || return 1
+    gh release download "$tag" -R "$owner/$repo" -D "$dest/release-assets"
   elif [[ $src =~ ^https?://github\.com/([^/]+)/([^/?#]+) ]]; then
     owner=${BASH_REMATCH[1]} repo=${BASH_REMATCH[2]%.git}
-    GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 "https://github.com/$owner/$repo" "$dest/repo" || return 1
+    GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 "https://github.com/$owner/$repo" "$dest/repo"
   elif [[ $src =~ zenodo\.org/(records?|doi/10\.5281/zenodo\.)/?([0-9]+) || $src =~ 10\.5281/zenodo\.([0-9]+) ]]; then
     id=${BASH_REMATCH[-1]}
     command -v jq >/dev/null || { echo 'jq is required to list Zenodo files.' >&2; return 1; }
     mkdir -p "$dest/zenodo"
-    curl -fsSL "https://zenodo.org/api/records/$id" > "$dest/zenodo-record.json" || return 1
-    jq -r '.files[] | [.key, .links.self] | @tsv' "$dest/zenodo-record.json" > "$dest/zenodo-files.tsv" || return 1
+    curl -fsSL "https://zenodo.org/api/records/$id" > "$dest/zenodo-record.json"
+    jq -r '.files[] | [.key, .links.self] | @tsv' "$dest/zenodo-record.json" > "$dest/zenodo-files.tsv"
     [[ -s $dest/zenodo-files.tsv ]] || { echo "Zenodo record $id lists no files." >&2; return 1; }
     while IFS=$'\t' read -r key link; do
-      curl -fsSL -o "$dest/zenodo/${key//\//_}" "$link" || return 1
+      curl -fsSL -o "$dest/zenodo/${key//\//_}" "$link"
     done < "$dest/zenodo-files.tsv"
   else
     echo "Unsupported --package source: $src (expected a GitHub or Zenodo URL, or a directory)." >&2
     return 1
   fi
-  extract_zips "$dest" || return 1
+  extract_zips "$dest"
 }
 
 package_dir=
 if [[ -n $package ]]; then
-  if ! fetch_package "$package"; then
-    echo "Could not fetch the replication package from $package." >&2
-    rm -rf "$out"
-    exit 1
-  fi
+  # Any failing step exits the script (set -e); the trap reports it and
+  # removes the run directory, since no model was called.
+  trap 'echo "Could not fetch the replication package from $package." >&2; rm -rf "$out"' ERR
+  fetch_package "$package"
+  trap - ERR
 else
   echo 'No --package given: the evaluation will be provisional and cannot be PASS (prompt.md, Verification).' >&2
 fi
