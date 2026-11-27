@@ -10,6 +10,17 @@ The student runs the prompt and reports to me the full transcript and the exact 
 * The student runs the prompt in this repo on their PDF and reports the full transcript and the exact model used over email.
 * The student runs [check-hallucinations](https://pypi.org/project/check-hallucinations/) on the bibtex file.
 
+## Usage
+
+```sh
+./run-thesis.sh --package https://github.com/OWNER/REPO/releases/tag/TAG thesis.pdf          # Codex (default)
+./run-thesis.sh --claude --package https://zenodo.org/records/ID thesis.pdf                   # Claude
+```
+
+`--package` is the thesis's replication package: a GitHub repository or release URL, a Zenodo record or DOI, or a local directory. The examiner must inspect it (see Verification in `prompt.md`): many methodological flaws, such as model inputs that leak the expected answer, are visible only in the experimental data. The model runs without network access, so the script downloads the package into the run directory beforehand. Without `--package`, the evaluation is provisional and cannot be PASS.
+
+Each run is saved in `runs/<thesis>-<timestamp>-<engine>/`: `evaluation.md`, the full `transcript.jsonl`, a copy of `prompt.md`, the downloaded `package/`, and `metadata.txt` (model, CLI version, SHA-256 of the PDF and prompt, package source). Send the directory with the email, without `package/`.
+
 ## Rationales
 
 I've given hundred of times the same feedback on theses. Students do many common mistakes in their learning path, and it's OK.
