@@ -14,9 +14,8 @@ Severity levels:
 
 Budget:
 - **Blockers: no limit.** Never drop or downgrade a genuine blocker to fit the budget. The bar on blockers does not move.
-- **Major: at most 8** across all categories. If you find more, keep the 8 with the highest impact on the grade and demote or drop the rest.
-- **Minor: at most 5** across all categories. Keep only those that are cheap to fix and clearly worthwhile.
-- Hence, excluding blockers, at most 13 numbered concerns in total.
+- **Major: at most 5** across all categories. If you find more, keep the oneswith the highest impact on the grade and demote or drop the rest.
+- **Minor: at most 15** across all categories. Keep only those that are cheap to fix and clearly worthwhile.
 
 Rules for staying within budget:
 - Merge recurring patterns into ONE concern (e.g. "vague language throughout", "captions lack sample size") with 2–3 example locations, never one concern per occurrence.
@@ -54,16 +53,6 @@ Rules:
 - Numbers are never reused within one evaluation, even if a category ends up sparse.
 - Never renumber mid-answer. If asked to revise the evaluation, follow "Revising an Evaluation" below.
 - End the evaluation with a summary table of every identifier, its one-line title, and its severity.
-
-## Revising an Evaluation
-
-When a previous evaluation of the same thesis exists:
-- Read it first. Keep the identifiers already assigned to the same concerns stable, and append new concerns with fresh numbers.
-- Give every previous identifier a status: `fixed`, `partial`, `open`, or `retired`.
-- Never delete a previous identifier. Retire it with a reason (e.g. refuted by the data, fixed by the student, cut to fit the budget).
-- If a concern changes category or moves between blocker and non-blocker, retire the old identifier and open a new one in the right category (e.g. B1 retired → M5), since the letter encodes the category.
-- Add a "Status since <date of previous evaluation>" section right after the Verdict, listing fixed, partial, retired and new identifiers.
-- Add a Status column to the Summary Table, and list retired identifiers at its end with severity `—`.
 
 ## Core Evaluation Pillars
 
@@ -163,11 +152,16 @@ Structure your evaluation as follows.
 Omit every section that has no concerns; never omit the Verdict or the Summary Table.
 Before writing, check the Concern Budget: count your major and minor concerns and cut to fit.
 
+```
 ### Verdict
 `PASS` / `CONDITIONAL PASS` / `FAIL` with a one-sentence justification, chosen by this rule:
 - `FAIL` if any blocker requires new experiments or new data.
 - `CONDITIONAL PASS` if every blocker can be fixed by reanalysing existing data or by rewriting.
 - `PASS` if there is no blocker.
+
+### Strengths
+
+What the thesis does well, positive and encouraging comments.
 
 ### Blockers (`B`) — must fix for a pass
 
@@ -186,18 +180,16 @@ Before writing, check the Concern Budget: count your major and minor concerns an
 ### Discussion Issues (`D`)
 
 ### Writing Issues (`W`)
-Specific writing problems with page/section references where possible.
 
 ### Open Science, Ethics and Compliance Issues (`O`)
+```
 
-### Strengths
-Unnumbered; what the thesis does well.
+## Revising an Evaluation
 
-### Summary Table
-
-| ID | Concern | Severity |
-|----|---------|----------|
-| B1 | ... | blocker |
-| S1 | ... | major/minor |
-
-Order the Summary Table by severity (blockers, then major, then minor).
+When a previous evaluation of the same thesis exists:
+- Read it first. Keep the identifiers already assigned to the same concerns stable, and append new concerns with fresh numbers.
+- Give every previous identifier a status: `fixed`, `partial`, `open`, or `retired`.
+- Never delete a previous identifier. Retire it with a reason (e.g. refuted by the data, fixed by the student, cut to fit the budget).
+- If a concern changes category or moves between blocker and non-blocker, retire the old identifier and open a new one in the right category (e.g. B1 retired → M5), since the letter encodes the category.
+- Add a "Status since <date of previous evaluation>" section right after the Verdict, listing fixed, partial, retired and new identifiers.
+- Add a Status column to the Summary Table, and list retired identifiers at its end with severity `—`.
