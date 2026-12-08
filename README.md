@@ -21,6 +21,8 @@ The student runs the prompt and reports to me the full transcript and the exact 
 
 Each run is saved in a subfolder of the thesis's own folder, `<thesis dir>/<thesis>-<timestamp>-<engine>/`: `evaluation.md`, the full `transcript.jsonl`, a copy of `prompt.md`, the downloaded `package/`, and `metadata.txt` (model, CLI version, SHA-256 of the PDF and prompt, package source). Send the directory with the email, without `package/`.
 
+`metadata.txt` always names the exact model that ran: `model=` is read from Claude's transcript, or for Codex from `--model` or `config.toml`. Codex refuses to start when neither names a model; a Claude run whose transcript names no model is recorded as `model=UNRESOLVED` and exits with status 3, so re-run it with `--model`.
+
 ## Rationales
 
 I've given hundred of times the same feedback on theses. Students do many common mistakes in their learning path, and it's OK.

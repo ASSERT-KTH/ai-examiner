@@ -139,6 +139,13 @@ fi
 if [[ $engine == codex && -z $model && -f ${CODEX_HOME:-$HOME/.codex}/config.toml ]]; then
   model=$(sed -nE 's/^[[:space:]]*model[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "${CODEX_HOME:-$HOME/.codex}/config.toml" | head -n 1)
 fi
+# Codex's transcript does not name the model, so the run must know it upfront:
+# the protocol requires the exact model in metadata.txt.
+if [[ $engine == codex && -z $model ]]; then
+  echo 'Cannot tell which model Codex would use: pass --model or set model in config.toml.' >&2
+  rm -rf "$out"
+  exit 2
+fi
 
 instructions=$(cat <<EOF
 Evaluate the thesis PDF at "$pdf" using the examiner instructions in "$prompt".
@@ -156,7 +163,10 @@ EOF
 
 {
   printf 'engine=%s\n' "$engine"
-  printf 'model=%s\n' "${model:-CLI default}"
+  # model= is the model that actually ran; Claude's is read from the transcript
+  # after the run, so for Claude it is written at the end.
+  printf 'model_requested=%s\n' "${model:-CLI default}"
+  if [[ $engine == codex ]]; then printf 'model=%s\n' "$model"; fi
   printf 'started_at=%s\n' "$(date --iso-8601=seconds)"
   printf 'pdf=%s\n' "$pdf"
   printf 'pdf_sha256=%s\n' "$(sha256sum "$pdf" | awk '{print $1}')"
@@ -170,7 +180,8 @@ if [[ $engine == codex ]]; then
   command -v codex >/dev/null || { echo 'codex is not installed.' >&2; exit 127; }
   codex_args=(exec --json --color never --sandbox read-only -C "$root" --output-last-message "$out/evaluation.md")
   [[ -n $model ]] && codex_args+=(--model "$model")
-  codex --version >> "$out/metadata.txt" 2>&1
+  # stderr may carry wrapper noise; only the version line belongs here.
+  printf 'cli_version=%s\n' "$(codex --version 2>/dev/null)" >> "$out/metadata.txt"
   # Do not stream JSONL to the terminal: tool output from a long PDF can be
   # very large. The file is the complete transcript for sharing or auditing.
   codex "${codex_args[@]}" "$instructions" > "$out/transcript.jsonl" 2>&1 || status=$?
@@ -178,7 +189,7 @@ else
   command -v claude >/dev/null || { echo 'claude is not installed.' >&2; exit 127; }
   claude_args=(-p --verbose --output-format stream-json --permission-mode dontAsk --add-dir "$pdf_dir")
   [[ -n $model ]] && claude_args+=(--model "$model")
-  claude --version >> "$out/metadata.txt" 2>&1
+  printf 'cli_version=%s\n' "$(claude --version 2>/dev/null)" >> "$out/metadata.txt"
   # --add-dir takes several values: "--" keeps it from swallowing the prompt.
   claude "${claude_args[@]}" -- "$instructions" > "$out/transcript.jsonl" 2>&1 || status=$?
   # Keep a convenient text copy of the final answer when Claude emits JSONL.
@@ -188,6 +199,14 @@ else
   # picking the last result inside jq keeps the decoded newlines intact.
   jq -R -r -s '[splits("\n") | fromjson? | select(.type == "result") | .result // empty]
               | last // ""' "$out/transcript.jsonl" > "$out/evaluation.md"
+  # The init event names the model the CLI resolved, aliases and defaults
+  # included; models_used also lists any subagent models.
+  run_model=$(jq -R -r -s '[splits("\n") | fromjson? | select(.type == "system" and .subtype == "init") | .model // empty]
+                           | first // ""' "$out/transcript.jsonl")
+  models_used=$(jq -R -r -s '[splits("\n") | fromjson? | select(.type == "assistant") | .message.model? // empty]
+                             | unique | join(",")' "$out/transcript.jsonl")
+  printf 'model=%s\n' "${run_model:-UNRESOLVED}" >> "$out/metadata.txt"
+  printf 'models_used=%s\n' "$models_used" >> "$out/metadata.txt"
 fi
 
 printf 'finished_at=%s\n' "$(date --iso-8601=seconds)" >> "$out/metadata.txt"
@@ -198,6 +217,10 @@ printf 'exit_status=%s\n' "$status" >> "$out/metadata.txt"
 if ((status == 0)) && [[ -s $out/evaluation.md ]]; then
   cat "$out/evaluation.md"
   printf '\nSaved transcript and evaluation in %s\n' "$out"
+  if [[ $engine == claude && -z $run_model ]]; then
+    echo 'The transcript does not name the model that ran (model=UNRESOLVED): the protocol requires it. Re-run with --model.' >&2
+    exit 3
+  fi
   exit 0
 fi
 
