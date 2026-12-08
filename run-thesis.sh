@@ -179,7 +179,8 @@ else
   claude_args=(-p --verbose --output-format stream-json --permission-mode dontAsk --add-dir "$pdf_dir")
   [[ -n $model ]] && claude_args+=(--model "$model")
   claude --version >> "$out/metadata.txt" 2>&1
-  claude "${claude_args[@]}" "$instructions" > "$out/transcript.jsonl" 2>&1 || status=$?
+  # --add-dir takes several values: "--" keeps it from swallowing the prompt.
+  claude "${claude_args[@]}" -- "$instructions" > "$out/transcript.jsonl" 2>&1 || status=$?
   # Keep a convenient text copy of the final answer when Claude emits JSONL.
   # jq decodes the JSON string escapes, so real newlines land in the Markdown.
   command -v jq >/dev/null || { echo 'jq is required to extract the evaluation.' >&2; exit 127; }
