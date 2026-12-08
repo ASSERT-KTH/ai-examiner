@@ -19,7 +19,7 @@ The student runs the prompt and reports to me the full transcript and the exact 
 
 `--package` is the thesis's replication package: a GitHub repository or release URL, a Zenodo record or DOI, or a local directory. The examiner must inspect it (see Verification in `prompt.md`): many methodological flaws, such as model inputs that leak the expected answer, are visible only in the experimental data. The model runs without network access, so the script downloads the package into the run directory beforehand. Without `--package`, the evaluation is provisional and cannot be PASS.
 
-Each run is saved in `runs/<thesis>-<timestamp>-<engine>/`: `evaluation.md`, the full `transcript.jsonl`, a copy of `prompt.md`, the downloaded `package/`, and `metadata.txt` (model, CLI version, SHA-256 of the PDF and prompt, package source). Send the directory with the email, without `package/`.
+Each run is saved in a subfolder of the thesis's own folder, `<thesis dir>/<thesis>-<timestamp>-<engine>/`: `evaluation.md`, the full `transcript.jsonl`, a copy of `prompt.md`, the downloaded `package/`, and `metadata.txt` (model, CLI version, SHA-256 of the PDF and prompt, package source). Send the directory with the email, without `package/`.
 
 ## Rationales
 

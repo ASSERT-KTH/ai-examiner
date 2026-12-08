@@ -12,7 +12,8 @@ Usage: ./run-thesis.sh [--claude] [--model MODEL] [--package URL|DIR] THESIS.pdf
 
 Runs prompt.md on THESIS.pdf using Codex by default, or Claude with --claude.
 The complete machine-readable transcript, final evaluation, prompt copy, and
-model/version metadata are saved under runs/.
+model/version metadata are saved in a run folder next to THESIS.pdf:
+THESIS_DIR/<thesis>-<timestamp>-<engine>/.
 
 --package gives the thesis's replication package, which prompt.md requires the
 examiner to inspect. It is fetched into the run directory before the model
@@ -58,7 +59,8 @@ done
 [[ $pdf == *.pdf || $pdf == *.PDF ]] || { echo "Input must be a PDF: $pdf" >&2; exit 2; }
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-pdf=$(cd "$(dirname "$pdf")" && pwd)/$(basename "$pdf")
+pdf_dir=$(cd "$(dirname "$pdf")" && pwd)
+pdf=$pdf_dir/$(basename "$pdf")
 prompt=$root/prompt.md
 [[ -f $prompt ]] || { echo "Missing $prompt" >&2; exit 2; }
 
@@ -66,10 +68,11 @@ slug=$(basename "${pdf%.*}" | tr '[:upper:]' '[:lower:]' | tr -cs '[:alnum:]' '-
 slug=${slug#-}
 slug=${slug%-}
 stamp=$(date +%Y%m%d-%H%M%S)
-out=$root/runs/$slug-$stamp-$engine
+# Each report lives in a subfolder of the thesis's own folder.
+out=$pdf_dir/$slug-$stamp-$engine
 suffix=1
 while [[ -e $out ]]; do
-  out=$root/runs/$slug-$stamp-$engine-$suffix
+  out=$pdf_dir/$slug-$stamp-$engine-$suffix
   ((suffix++))
 done
 mkdir -p "$out"
@@ -173,7 +176,7 @@ if [[ $engine == codex ]]; then
   codex "${codex_args[@]}" "$instructions" > "$out/transcript.jsonl" 2>&1 || status=$?
 else
   command -v claude >/dev/null || { echo 'claude is not installed.' >&2; exit 127; }
-  claude_args=(-p --verbose --output-format stream-json --permission-mode dontAsk)
+  claude_args=(-p --verbose --output-format stream-json --permission-mode dontAsk --add-dir "$pdf_dir")
   [[ -n $model ]] && claude_args+=(--model "$model")
   claude --version >> "$out/metadata.txt" 2>&1
   claude "${claude_args[@]}" "$instructions" > "$out/transcript.jsonl" 2>&1 || status=$?
